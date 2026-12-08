@@ -44,7 +44,7 @@ fn App() -> Element {
                     MetricCard { title: "Token discovery", detail: "Solana launch and liquidity monitoring", state: "PLANNED", surface: surface.clone(), border: border.clone(), muted: muted.clone() }
                     MetricCard { title: "Wallet intelligence", detail: "Holder analysis and public wallet activity", state: "PLANNED", surface: surface.clone(), border: border.clone(), muted: muted.clone() }
                     MetricCard { title: "Risk analysis", detail: "Evidence-backed risk indicators", state: "PLANNED", surface: surface.clone(), border: border.clone(), muted: muted.clone() }
-                    MetricCard { title: "Paper trading", detail: "Simulated execution only", state: "INITIAL MODE", surface, border, muted }
+                    MetricCard { title: "Paper trading", detail: "Simulated execution only", state: "INITIAL MODE", surface: surface.clone(), border: border.clone(), muted: muted.clone() }
                 }
                 footer {
                     style: "margin-top:48px;padding-top:20px;border-top:1px solid {border};color:{muted};font-size:12px;",
