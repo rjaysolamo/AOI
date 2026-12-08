@@ -37,7 +37,7 @@ jobs:
           test -s .gitignore
           grep -q '^# AOI' README.md
           grep -q 'Safe development requirements' README.md
-          if find . -type f \\( -name '.env' -o -name '*.pem' -o -name '*.key' \\) -not -path './.git/*' | grep -q .; then
+          if find . -type f \( -name '.env' -o -name '*.pem' -o -name '*.key' \) -not -path './.git/*' | grep -q .; then
             echo "::error::Potential secret-bearing file found in repository."
             exit 1
           fi
