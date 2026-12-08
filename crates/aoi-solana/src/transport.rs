@@ -253,7 +253,6 @@ mod tests {
         HttpResponse, RpcClient, RpcClientConfig, RpcError, RpcTransport, TransportError,
         TransportFuture,
     };
-    use crate::get_health_request;
     use std::{collections::VecDeque, sync::Mutex};
 
     struct MockTransport {
