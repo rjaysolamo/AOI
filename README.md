@@ -132,6 +132,12 @@ cargo test --workspace --locked
 
 The GitHub Actions workflow runs these checks when a Cargo workspace is present. Until the initial Rust workspace is committed, the workflow reports Rust checks as not yet applicable rather than pretending that application code has been tested.
 
+## P1 — Solana RPC foundation
+
+The `aoi-solana` crate owns typed, read-only Solana JSON-RPC contracts. Its first milestone covers request encoding, response validation, remote RPC errors, and typed health, slot, and balance results. The transport boundary is deliberately separate so HTTP/WebSocket providers can be added without coupling RPC parsing to a particular client.
+
+RPC responses are untrusted input. AOI validates the JSON-RPC version and request identifier, rejects missing or conflicting outcomes, and keeps lamport values as integers. This milestone does not connect wallets, sign transactions, submit transactions, or enable live trading.
+
 ## Configuration and secrets
 
 Use environment variables or a dedicated secret manager for credentials. Commit only a sanitized `.env.example`; never commit a real `.env`.
