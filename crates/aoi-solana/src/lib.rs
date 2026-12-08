@@ -18,7 +18,12 @@ impl RpcRequest {
     /// Creates a request for a supported read-only method.
     #[must_use]
     pub fn new(id: u64, method: &'static str, params: Vec<Value>) -> Self {
-        Self { jsonrpc: "2.0", id, method, params }
+        Self {
+            jsonrpc: "2.0",
+            id,
+            method,
+            params,
+        }
     }
 
     /// Encodes the request as JSON.
