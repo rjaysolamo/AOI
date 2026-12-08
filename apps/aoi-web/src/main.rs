@@ -42,9 +42,9 @@ fn App() -> Element {
                 }
                 section {
                     style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;",
-                    MetricCard { title: "Token discovery", detail: "Solana launch and liquidity monitoring", state: "PLANNED", surface, border, muted }
-                    MetricCard { title: "Wallet intelligence", detail: "Holder analysis and public wallet activity", state: "PLANNED", surface, border, muted }
-                    MetricCard { title: "Risk analysis", detail: "Evidence-backed risk indicators", state: "PLANNED", surface, border, muted }
+                    MetricCard { title: "Token discovery", detail: "Solana launch and liquidity monitoring", state: "PLANNED", surface: surface.clone(), border: border.clone(), muted: muted.clone() }
+                    MetricCard { title: "Wallet intelligence", detail: "Holder analysis and public wallet activity", state: "PLANNED", surface: surface.clone(), border: border.clone(), muted: muted.clone() }
+                    MetricCard { title: "Risk analysis", detail: "Evidence-backed risk indicators", state: "PLANNED", surface: surface.clone(), border: border.clone(), muted: muted.clone() }
                     MetricCard { title: "Paper trading", detail: "Simulated execution only", state: "INITIAL MODE", surface, border, muted }
                 }
                 footer {
