@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 //! Read-only Solana JSON-RPC contracts and strict response decoding.
 
+use anyhow::{anyhow, bail, ensure, Context, Result};
 use aoi_core::PublicAddress;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -15,8 +16,6 @@ pub struct RpcRequest {
 }
 
 impl RpcRequest {
-    /// Creates a request for a supported read-only method.
-    #[must_use]
     fn new(id: u64, method: &'static str, params: Vec<Value>) -> Self {
         Self {
             jsonrpc: "2.0",
@@ -27,8 +26,8 @@ impl RpcRequest {
     }
 
     /// Encodes the request as JSON.
-    pub fn encode(&self) -> Result<String, serde_json::Error> {
-        serde_json::to_string(self)
+    pub fn encode(&self) -> Result<String> {
+        serde_json::to_string(self).context("failed to encode Solana RPC request")
     }
 
     /// Returns the request identifier.
@@ -107,17 +106,6 @@ pub struct RemoteRpcError {
     pub data: Option<Value>,
 }
 
-/// Errors encountered while validating or decoding a JSON-RPC response.
-#[derive(Debug, Clone, PartialEq)]
-pub enum ResponseError {
-    InvalidJson,
-    InvalidVersion,
-    MismatchedId,
-    MissingOutcome,
-    ConflictingOutcome,
-    Remote(RemoteRpcError),
-}
-
 #[derive(Deserialize)]
 struct RawResponse<T> {
     jsonrpc: String,
@@ -129,47 +117,45 @@ struct RawResponse<T> {
 /// Decodes a response only when its protocol version and identifier match.
 ///
 /// Responses containing both/neither `result` and `error` are rejected.
-pub fn decode_response<T: DeserializeOwned>(
-    body: &str,
-    expected_id: u64,
-) -> Result<T, ResponseError> {
+pub fn decode_response<T: DeserializeOwned>(body: &str, expected_id: u64) -> Result<T> {
     let response: RawResponse<T> =
-        serde_json::from_str(body).map_err(|_| ResponseError::InvalidJson)?;
+        serde_json::from_str(body).context("invalid Solana JSON-RPC response JSON")?;
 
-    if response.jsonrpc != "2.0" {
-        return Err(ResponseError::InvalidVersion);
-    }
-    if response.id != expected_id {
-        return Err(ResponseError::MismatchedId);
-    }
+    ensure!(response.jsonrpc == "2.0", "invalid JSON-RPC version");
+    ensure!(
+        response.id == expected_id,
+        "JSON-RPC request identifier mismatch"
+    );
 
     match (response.result, response.error) {
         (Some(result), None) => Ok(result),
-        (None, Some(error)) => Err(ResponseError::Remote(error)),
-        (None, None) => Err(ResponseError::MissingOutcome),
-        (Some(_), Some(_)) => Err(ResponseError::ConflictingOutcome),
+        (None, Some(error)) => Err(anyhow!(
+            "Solana RPC error {}: {}",
+            error.code,
+            error.message
+        )),
+        (None, None) => bail!("JSON-RPC response is missing both result and error"),
+        (Some(_), Some(_)) => bail!("JSON-RPC response contains both result and error"),
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 mod transport;
 #[cfg(not(target_arch = "wasm32"))]
-pub use transport::{
-    HttpResponse, ReqwestTransport, RpcClient, RpcClientConfig, RpcError, RpcTransport,
-    TransportError,
-};
+pub use transport::{HttpResponse, ReqwestTransport, RpcClient, RpcClientConfig, RpcTransport};
 
 #[cfg(test)]
 mod tests {
     use super::{
         decode_response, get_balance_request, get_health_request, get_slot_request, BalanceValue,
-        Commitment, ResponseError, RpcRequest,
+        Commitment, RpcRequest,
     };
+    use anyhow::Result;
     use aoi_core::PublicAddress;
     use serde_json::json;
 
     #[test]
-    fn encodes_health_request() -> Result<(), Box<dyn std::error::Error>> {
+    fn encodes_health_request() -> Result<()> {
         let encoded: serde_json::Value = serde_json::from_str(&get_health_request(7).encode()?)?;
         assert_eq!(
             encoded,
@@ -179,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn builds_slot_request_with_commitment() -> Result<(), Box<dyn std::error::Error>> {
+    fn builds_slot_request_with_commitment() -> Result<()> {
         let encoded: serde_json::Value =
             serde_json::from_str(&get_slot_request(3, Commitment::Finalized).encode()?)?;
         assert_eq!(encoded["params"][0]["commitment"], "finalized");
@@ -187,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn builds_balance_request_from_validated_address() -> Result<(), Box<dyn std::error::Error>> {
+    fn builds_balance_request_from_validated_address() -> Result<()> {
         let address = PublicAddress::parse("11111111111111111111111111111111")?;
         let encoded: serde_json::Value = serde_json::from_str(
             &get_balance_request(4, &address, Commitment::Confirmed).encode()?,
@@ -199,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn decodes_balance_as_integer_lamports() -> Result<(), ResponseError> {
+    fn decodes_balance_as_integer_lamports() -> Result<()> {
         let response =
             r#"{"jsonrpc":"2.0","id":9,"result":{"context":{"slot":42},"value":123456}}"#;
         let balance: BalanceValue = decode_response(response, 9)?;
@@ -211,42 +197,29 @@ mod tests {
     #[test]
     fn rejects_mismatched_request_identifier() {
         let response = r#"{"jsonrpc":"2.0","id":10,"result":42}"#;
-        assert_eq!(
-            decode_response::<u64>(response, 9),
-            Err(ResponseError::MismatchedId)
-        );
+        assert!(decode_response::<u64>(response, 9).is_err());
     }
 
     #[test]
     fn rejects_invalid_protocol_version() {
         let response = r#"{"jsonrpc":"1.0","id":9,"result":42}"#;
-        assert_eq!(
-            decode_response::<u64>(response, 9),
-            Err(ResponseError::InvalidVersion)
-        );
+        assert!(decode_response::<u64>(response, 9).is_err());
     }
 
     #[test]
     fn rejects_missing_result_and_error() {
         let response = r#"{"jsonrpc":"2.0","id":9}"#;
-        assert_eq!(
-            decode_response::<u64>(response, 9),
-            Err(ResponseError::MissingOutcome)
-        );
+        assert!(decode_response::<u64>(response, 9).is_err());
     }
 
     #[test]
     fn propagates_remote_rpc_error() {
-        let response =
-            r#"{"jsonrpc":"2.0","id":9,"error":{"code":-32005,"message":"Node is unhealthy"}}"#;
-        assert_eq!(
-            decode_response::<u64>(response, 9),
-            Err(ResponseError::Remote(super::RemoteRpcError {
-                code: -32005,
-                message: "Node is unhealthy".to_owned(),
-                data: None,
-            }))
-        );
+        let response = r#"{"jsonrpc":"2.0","id":9,"error":{"code":-32005,"message":"Node is unhealthy"}}"#;
+        let result = decode_response::<u64>(response, 9);
+        assert!(result.is_err_and(|error| {
+            error.to_string().contains("-32005")
+                && error.to_string().contains("Node is unhealthy")
+        }));
     }
 
     #[test]

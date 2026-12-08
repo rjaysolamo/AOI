@@ -20,6 +20,7 @@ license = "MIT OR Apache-2.0"
 rust-version = "1.80"
 
 [workspace.dependencies]
+anyhow = "1"
 aoi-core = { path = "crates/aoi-core" }
 aoi-solana = { path = "crates/aoi-solana" }
 aoi-ui-kit = { path = "crates/aoi-ui-kit" }
