@@ -136,7 +136,7 @@ The GitHub Actions workflow runs these checks when a Cargo workspace is present.
 
 The `aoi-solana` crate owns typed, read-only Solana JSON-RPC contracts. Its first milestone covers request encoding, response validation, remote RPC errors, and typed health, slot, and balance results. The transport boundary is deliberately separate so HTTP/WebSocket providers can be added without coupling RPC parsing to a particular client.
 
-RPC responses are untrusted input. AOI validates the JSON-RPC version and request identifier, rejects missing or conflicting outcomes, and keeps lamport values as integers. This milestone does not connect wallets, sign transactions, submit transactions, or enable live trading.
+RPC responses are untrusted input. AOI validates the JSON-RPC version and request identifier, rejects missing or conflicting outcomes, and keeps lamport values as integers. The native HTTP client applies a request timeout, a bounded retry policy for transport failures and retryable server responses, and a strict response-body size limit. Its transport interface supports deterministic mock tests. This milestone does not connect wallets, sign transactions, submit transactions, or enable live trading.
 
 ## Configuration and secrets
 
