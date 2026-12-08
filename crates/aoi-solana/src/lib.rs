@@ -18,12 +18,7 @@ impl RpcRequest {
     /// Creates a request for a supported read-only method.
     #[must_use]
     pub fn new(id: u64, method: &'static str, params: Vec<Value>) -> Self {
-        Self {
-            jsonrpc: "2.0",
-            id,
-            method,
-            params,
-        }
+        Self { jsonrpc: "2.0", id, method, params }
     }
 
     /// Encodes the request as JSON.
@@ -65,11 +60,7 @@ pub fn get_health_request(id: u64) -> RpcRequest {
 /// Builds a `getSlot` request at the selected commitment.
 #[must_use]
 pub fn get_slot_request(id: u64, commitment: Commitment) -> RpcRequest {
-    RpcRequest::new(
-        id,
-        "getSlot",
-        vec![json!({ "commitment": commitment.as_str() })],
-    )
+    RpcRequest::new(id, "getSlot", vec![json!({ "commitment": commitment.as_str() })])
 }
 
 /// Builds a `getBalance` request for a validated public address.
@@ -151,6 +142,11 @@ pub fn decode_response<T: DeserializeOwned>(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+mod transport;
+#[cfg(not(target_arch = "wasm32"))]
+pub use transport::{HttpResponse, ReqwestTransport, RpcClient, RpcClientConfig, RpcError, RpcTransport, TransportError};
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -162,12 +158,9 @@ mod tests {
 
     #[test]
     fn encodes_health_request() -> Result<(), Box<dyn std::error::Error>> {
-        let request = get_health_request(7);
-        let encoded: serde_json::Value = serde_json::from_str(&request.encode()?)?;
-        assert_eq!(
-            encoded,
-            json!({"jsonrpc":"2.0","id":7,"method":"getHealth","params":[]})
-        );
+        let encoded: serde_json::Value =
+            serde_json::from_str(&get_health_request(7).encode()?)?;
+        assert_eq!(encoded, json!({"jsonrpc":"2.0","id":7,"method":"getHealth","params":[]}));
         Ok(())
     }
 
@@ -204,28 +197,19 @@ mod tests {
     #[test]
     fn rejects_mismatched_request_identifier() {
         let response = r#"{"jsonrpc":"2.0","id":10,"result":42}"#;
-        assert_eq!(
-            decode_response::<u64>(response, 9),
-            Err(ResponseError::MismatchedId)
-        );
+        assert_eq!(decode_response::<u64>(response, 9), Err(ResponseError::MismatchedId));
     }
 
     #[test]
     fn rejects_invalid_protocol_version() {
         let response = r#"{"jsonrpc":"1.0","id":9,"result":42}"#;
-        assert_eq!(
-            decode_response::<u64>(response, 9),
-            Err(ResponseError::InvalidVersion)
-        );
+        assert_eq!(decode_response::<u64>(response, 9), Err(ResponseError::InvalidVersion));
     }
 
     #[test]
     fn rejects_missing_result_and_error() {
         let response = r#"{"jsonrpc":"2.0","id":9}"#;
-        assert_eq!(
-            decode_response::<u64>(response, 9),
-            Err(ResponseError::MissingOutcome)
-        );
+        assert_eq!(decode_response::<u64>(response, 9), Err(ResponseError::MissingOutcome));
     }
 
     #[test]
