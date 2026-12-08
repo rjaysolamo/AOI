@@ -20,7 +20,7 @@ rust-version = "1.80"
 [workspace.dependencies]
 aoi-core = { path = "crates/aoi-core" }
 aoi-ui-kit = { path = "crates/aoi-ui-kit" }
-dioxus = { version = "0.7.10", default-features = false, features = ["web"] }
+dioxus = { version = "0.7.10", default-features = false, features = ["web", "minimal"] }
 katang-style = "0.1.0"
 katang-visual = "0.1.0"
 
