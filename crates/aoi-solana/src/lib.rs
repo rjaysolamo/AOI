@@ -17,7 +17,12 @@ pub struct RpcRequest {
 
 impl RpcRequest {
     fn new(id: u64, method: &'static str, params: Vec<Value>) -> Self {
-        Self { jsonrpc: "2.0", id, method, params }
+        Self {
+            jsonrpc: "2.0",
+            id,
+            method,
+            params,
+        }
     }
 
     /// Encodes the request as JSON.
@@ -59,7 +64,11 @@ pub fn get_health_request(id: u64) -> RpcRequest {
 /// Builds a `getSlot` request at the selected commitment.
 #[must_use]
 pub fn get_slot_request(id: u64, commitment: Commitment) -> RpcRequest {
-    RpcRequest::new(id, "getSlot", vec![json!({ "commitment": commitment.as_str() })])
+    RpcRequest::new(
+        id,
+        "getSlot",
+        vec![json!({ "commitment": commitment.as_str() })],
+    )
 }
 
 /// Builds a `getBalance` request for a validated public address.
@@ -113,11 +122,18 @@ pub fn decode_response<T: DeserializeOwned>(body: &str, expected_id: u64) -> Res
         serde_json::from_str(body).context("invalid Solana JSON-RPC response JSON")?;
 
     ensure!(response.jsonrpc == "2.0", "invalid JSON-RPC version");
-    ensure!(response.id == expected_id, "JSON-RPC request identifier mismatch");
+    ensure!(
+        response.id == expected_id,
+        "JSON-RPC request identifier mismatch"
+    );
 
     match (response.result, response.error) {
         (Some(result), None) => Ok(result),
-        (None, Some(error)) => Err(anyhow!("Solana RPC error {}: {}", error.code, error.message)),
+        (None, Some(error)) => Err(anyhow!(
+            "Solana RPC error {}: {}",
+            error.code,
+            error.message
+        )),
         (None, None) => bail!("JSON-RPC response is missing both result and error"),
         (Some(_), Some(_)) => bail!("JSON-RPC response contains both result and error"),
     }
@@ -194,9 +210,11 @@ mod tests {
     #[test]
     fn propagates_remote_rpc_error() {
         let response = r#"{"jsonrpc":"2.0","id":9,"error":{"code":-32005,"message":"Node is unhealthy"}}"#;
-        let error = decode_response::<u64>(response, 9).expect_err("remote error must fail");
-        assert!(error.to_string().contains("-32005"));
-        assert!(error.to_string().contains("Node is unhealthy"));
+        let result = decode_response::<u64>(response, 9);
+        assert!(result.is_err_and(|error| {
+            error.to_string().contains("-32005")
+                && error.to_string().contains("Node is unhealthy")
+        }));
     }
 
     #[test]
