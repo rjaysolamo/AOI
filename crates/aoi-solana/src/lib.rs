@@ -150,14 +150,17 @@ mod tests {
         decode_response, get_balance_request, get_health_request, get_slot_request, BalanceValue,
         Commitment, RpcRequest,
     };
-    use aoi_core::PublicAddress;
     use anyhow::Result;
+    use aoi_core::PublicAddress;
     use serde_json::json;
 
     #[test]
     fn encodes_health_request() -> Result<()> {
         let encoded: serde_json::Value = serde_json::from_str(&get_health_request(7).encode()?)?;
-        assert_eq!(encoded, json!({"jsonrpc":"2.0","id":7,"method":"getHealth","params":[]}));
+        assert_eq!(
+            encoded,
+            json!({"jsonrpc":"2.0","id":7,"method":"getHealth","params":[]})
+        );
         Ok(())
     }
 
@@ -172,8 +175,9 @@ mod tests {
     #[test]
     fn builds_balance_request_from_validated_address() -> Result<()> {
         let address = PublicAddress::parse("11111111111111111111111111111111")?;
-        let encoded: serde_json::Value =
-            serde_json::from_str(&get_balance_request(4, &address, Commitment::Confirmed).encode()?)?;
+        let encoded: serde_json::Value = serde_json::from_str(
+            &get_balance_request(4, &address, Commitment::Confirmed).encode()?,
+        )?;
         assert_eq!(encoded["method"], "getBalance");
         assert_eq!(encoded["params"][0], address.as_str());
         assert_eq!(encoded["params"][1]["commitment"], "confirmed");
@@ -182,7 +186,8 @@ mod tests {
 
     #[test]
     fn decodes_balance_as_integer_lamports() -> Result<()> {
-        let response = r#"{"jsonrpc":"2.0","id":9,"result":{"context":{"slot":42},"value":123456}}"#;
+        let response =
+            r#"{"jsonrpc":"2.0","id":9,"result":{"context":{"slot":42},"value":123456}}"#;
         let balance: BalanceValue = decode_response(response, 9)?;
         assert_eq!(balance.context.slot, 42);
         assert_eq!(balance.value, 123456);
