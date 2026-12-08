@@ -165,7 +165,11 @@ impl<T: RpcTransport> RpcClient<T> {
             return Err(RpcError::InvalidEndpoint);
         }
         validate_config(&config)?;
-        Ok(Self { endpoint, transport, config })
+        Ok(Self {
+            endpoint,
+            transport,
+            config,
+        })
     }
 
     /// Sends a read-only JSON-RPC request and validates its response.
