@@ -200,7 +200,7 @@ impl<T: RpcTransport> RpcClient<T> {
     }
 
     async fn pause(&self, attempt: u8) {
-        let multiplier = 1_u32.checked_shl(u32::from(attempt)).unwrap_or(u32::MAX);
+        let multiplier = 1_u32 << attempt;
         tokio::time::sleep(self.config.retry_delay.saturating_mul(multiplier)).await;
     }
 }
@@ -251,10 +251,13 @@ mod tests {
                 let mut calls = self.calls.lock().map_err(|_| TransportError::Request("mock lock failed".to_owned()))?;
                 *calls += 1;
                 drop(calls);
-                self.responses.lock()
+                match self.responses.lock()
                     .map_err(|_| TransportError::Request("mock lock failed".to_owned()))?
                     .pop_front()
-                    .unwrap_or(Err(TransportError::Request("no mock response".to_owned())))
+                {
+                    Some(response) => response,
+                    None => Err(TransportError::Request("no mock response".to_owned())),
+                }
             })
         }
     }
