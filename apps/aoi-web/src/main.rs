@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
-use aoi_ui_kit::{color_to_rgba, theme};
+use aoi_ui_kit::{color_to_rgba, palette};
 use dioxus::prelude::*;
-use katang_style::ThemeVariant;
+use aoi_ui_kit::ThemeVariant;
 
 fn main() {
     dioxus::launch(App);
@@ -10,10 +10,10 @@ fn main() {
 
 #[component]
 fn App() -> Element {
-    let palette = theme(ThemeVariant::Dark).colors;
+    let palette = palette(ThemeVariant::Dark);
     let background = color_to_rgba(palette.background);
     let surface = color_to_rgba(palette.surface);
-    let foreground = color_to_rgba(palette.on_background);
+    let foreground = color_to_rgba(palette.foreground);
     let muted = color_to_rgba(palette.muted);
     let border = color_to_rgba(palette.border);
     let primary = color_to_rgba(palette.primary);
