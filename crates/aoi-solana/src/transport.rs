@@ -61,7 +61,10 @@ impl ReqwestTransport {
             .https_only(false)
             .build()
             .context("failed to configure Solana RPC HTTP client")?;
-        Ok(Self { client, max_response_bytes })
+        Ok(Self {
+            client,
+            max_response_bytes,
+        })
     }
 }
 
@@ -82,14 +85,27 @@ impl RpcTransport for ReqwestTransport {
                 .context("Solana RPC HTTP request failed")?;
 
             let status = response.status().as_u16();
-            if response.content_length().is_some_and(|size| size > self.max_response_bytes as u64) {
+            if response
+                .content_length()
+                .is_some_and(|size| size > self.max_response_bytes as u64)
+            {
                 bail!("Solana RPC response exceeds configured size limit");
             }
 
             let mut body = Vec::new();
-            while let Some(chunk) = response.chunk().await.context("failed to read Solana RPC response")? {
-                let new_len = body.len().checked_add(chunk.len()).context("response size overflow")?;
-                ensure!(new_len <= self.max_response_bytes, "Solana RPC response exceeds configured size limit");
+            while let Some(chunk) = response
+                .chunk()
+                .await
+                .context("failed to read Solana RPC response")?
+            {
+                let new_len = body
+                    .len()
+                    .checked_add(chunk.len())
+                    .context("response size overflow")?;
+                ensure!(
+                    new_len <= self.max_response_bytes,
+                    "Solana RPC response exceeds configured size limit"
+                );
                 body.extend_from_slice(&chunk);
             }
             Ok(HttpResponse { status, body })
@@ -111,7 +127,11 @@ impl RpcClient<ReqwestTransport> {
         validate_endpoint(&endpoint)?;
         validate_config(&config)?;
         let transport = ReqwestTransport::new(config.timeout, config.max_response_bytes)?;
-        Ok(Self { endpoint, transport, config })
+        Ok(Self {
+            endpoint,
+            transport,
+            config,
+        })
     }
 }
 
@@ -141,14 +161,17 @@ impl<T: RpcTransport> RpcClient<T> {
                 Ok(response) if response.body.len() > self.config.max_response_bytes => {
                     bail!("Solana RPC response exceeds configured size limit");
                 }
-                Ok(response) if should_retry(response.status) && attempt < self.config.max_retries => {
+                Ok(response)
+                    if should_retry(response.status) && attempt < self.config.max_retries =>
+                {
                     self.pause(attempt).await;
                 }
                 Ok(response) if !(200..300).contains(&response.status) => {
                     bail!("Solana RPC returned HTTP status {}", response.status);
                 }
                 Ok(response) => {
-                    let body = String::from_utf8(response.body).context("Solana RPC response is not UTF-8")?;
+                    let body = String::from_utf8(response.body)
+                        .context("Solana RPC response is not UTF-8")?;
                     return decode_response(&body, request.id());
                 }
             }
@@ -196,8 +219,14 @@ fn validate_config(config: &RpcClientConfig) -> Result<()> {
         (MIN_TIMEOUT..=MAX_TIMEOUT).contains(&config.timeout),
         "RPC timeout must be between 100ms and 60s"
     );
-    ensure!(config.max_retries <= MAX_RETRIES, "RPC retries cannot exceed five");
-    ensure!(config.retry_delay <= Duration::from_secs(5), "RPC retry delay cannot exceed five seconds");
+    ensure!(
+        config.max_retries <= MAX_RETRIES,
+        "RPC retries cannot exceed five"
+    );
+    ensure!(
+        config.retry_delay <= Duration::from_secs(5),
+        "RPC retry delay cannot exceed five seconds"
+    );
     ensure!(
         config.max_response_bytes > 0 && config.max_response_bytes <= MAX_RESPONSE_BYTES,
         "RPC response limit must be between 1 byte and 1 MiB"
@@ -222,7 +251,10 @@ mod tests {
 
     impl MockTransport {
         fn new(responses: Vec<Result<HttpResponse>>) -> Self {
-            Self { responses: Mutex::new(responses.into()), calls: Mutex::new(0) }
+            Self {
+            responses: Mutex::new(responses.into()),
+            calls: Mutex::new(0),
+        }
         }
 
         fn calls(&self) -> Result<usize> {
@@ -252,7 +284,10 @@ mod tests {
     }
 
     fn response(status: u16, body: &str) -> Result<HttpResponse> {
-        Ok(HttpResponse { status, body: body.as_bytes().to_vec() })
+        Ok(HttpResponse {
+            status,
+            body: body.as_bytes().to_vec(),
+        })
     }
 
     fn config(retries: u8) -> RpcClientConfig {
@@ -266,7 +301,10 @@ mod tests {
 
     #[tokio::test]
     async fn returns_decoded_health_result() -> Result<()> {
-        let transport = MockTransport::new(vec![response(200, r#"{"jsonrpc":"2.0","id":1,"result":"ok"}"#)]);
+        let transport = MockTransport::new(vec![response(
+            200,
+            r#"{"jsonrpc":"2.0","id":1,"result":"ok"}"#,
+        )]);
         let client = RpcClient::with_transport("https://rpc.example", transport, config(0))?;
         assert_eq!(client.get_health(1).await?, "ok");
         Ok(())
