@@ -1,4 +1,7 @@
-use crate::{decode_response, get_balance_request, get_health_request, get_slot_request, BalanceValue, Commitment, ResponseError, RpcRequest};
+use crate::{
+    decode_response, get_balance_request, get_health_request, get_slot_request, BalanceValue,
+    Commitment, ResponseError, RpcRequest,
+};
 use aoi_core::PublicAddress;
 use serde::de::DeserializeOwned;
 use std::{future::Future, pin::Pin, time::Duration};
@@ -77,14 +80,18 @@ impl ReqwestTransport {
             .https_only(false)
             .build()
             .map_err(|_| RpcError::InvalidConfig)?;
-        Ok(Self { client, max_response_bytes })
+        Ok(Self {
+            client,
+            max_response_bytes,
+        })
     }
 }
 
 impl RpcTransport for ReqwestTransport {
     fn post<'a>(&'a self, endpoint: &'a str, body: String) -> TransportFuture<'a> {
         Box::pin(async move {
-            let mut response = self.client
+            let mut response = self
+                .client
                 .post(endpoint)
                 .header(reqwest::header::CONTENT_TYPE, "application/json")
                 .body(body)
@@ -93,15 +100,22 @@ impl RpcTransport for ReqwestTransport {
                 .map_err(|_| TransportError::Request("HTTP request failed".to_owned()))?;
 
             let status = response.status().as_u16();
-            if response.content_length().is_some_and(|size| size > self.max_response_bytes as u64) {
+            if response
+                .content_length()
+                .is_some_and(|size| size > self.max_response_bytes as u64)
+            {
                 return Err(TransportError::ResponseTooLarge);
             }
 
             let mut body = Vec::new();
-            while let Some(chunk) = response.chunk().await
+            while let Some(chunk) = response
+                .chunk()
+                .await
                 .map_err(|_| TransportError::Request("HTTP response read failed".to_owned()))?
             {
-                let new_len = body.len().checked_add(chunk.len())
+                let new_len = body
+                    .len()
+                    .checked_add(chunk.len())
                     .ok_or(TransportError::ResponseTooLarge)?;
                 if new_len > self.max_response_bytes {
                     return Err(TransportError::ResponseTooLarge);
@@ -130,7 +144,11 @@ impl RpcClient<ReqwestTransport> {
         }
         validate_config(&config)?;
         let transport = ReqwestTransport::new(config.timeout, config.max_response_bytes)?;
-        Ok(Self { endpoint, transport, config })
+        Ok(Self {
+            endpoint,
+            transport,
+            config,
+        })
     }
 }
 
@@ -164,14 +182,17 @@ impl<T: RpcTransport> RpcClient<T> {
                 Ok(response) if response.body.len() > self.config.max_response_bytes => {
                     return Err(RpcError::ResponseTooLarge);
                 }
-                Ok(response) if should_retry(response.status) && attempt < self.config.max_retries => {
+                Ok(response)
+                    if should_retry(response.status) && attempt < self.config.max_retries =>
+                {
                     self.pause(attempt).await;
                 }
                 Ok(response) if !(200..300).contains(&response.status) => {
                     return Err(RpcError::HttpStatus(response.status));
                 }
                 Ok(response) => {
-                    let body = String::from_utf8(response.body).map_err(|_| RpcError::InvalidUtf8)?;
+                    let body =
+                        String::from_utf8(response.body).map_err(|_| RpcError::InvalidUtf8)?;
                     return decode_response(&body, request.id()).map_err(RpcError::Decode);
                 }
             }
@@ -196,7 +217,8 @@ impl<T: RpcTransport> RpcClient<T> {
         address: &PublicAddress,
         commitment: Commitment,
     ) -> Result<BalanceValue, RpcError> {
-        self.call(&get_balance_request(id, address, commitment)).await
+        self.call(&get_balance_request(id, address, commitment))
+            .await
     }
 
     async fn pause(&self, attempt: u8) {
@@ -223,7 +245,10 @@ const fn should_retry(status: u16) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{HttpResponse, RpcClient, RpcClientConfig, RpcError, RpcTransport, TransportError, TransportFuture};
+    use super::{
+        HttpResponse, RpcClient, RpcClientConfig, RpcError, RpcTransport, TransportError,
+        TransportFuture,
+    };
     use crate::get_health_request;
     use std::{collections::VecDeque, sync::Mutex};
 
@@ -241,17 +266,25 @@ mod tests {
         }
 
         fn calls(&self) -> Result<usize, RpcError> {
-            self.calls.lock().map(|calls| *calls).map_err(|_| RpcError::InvalidConfig)
+            self.calls
+                .lock()
+                .map(|calls| *calls)
+                .map_err(|_| RpcError::InvalidConfig)
         }
     }
 
     impl RpcTransport for MockTransport {
         fn post<'a>(&'a self, _endpoint: &'a str, _body: String) -> TransportFuture<'a> {
             Box::pin(async move {
-                let mut calls = self.calls.lock().map_err(|_| TransportError::Request("mock lock failed".to_owned()))?;
+                let mut calls = self
+                    .calls
+                    .lock()
+                    .map_err(|_| TransportError::Request("mock lock failed".to_owned()))?;
                 *calls += 1;
                 drop(calls);
-                match self.responses.lock()
+                match self
+                    .responses
+                    .lock()
                     .map_err(|_| TransportError::Request("mock lock failed".to_owned()))?
                     .pop_front()
                 {
@@ -263,7 +296,10 @@ mod tests {
     }
 
     fn response(status: u16, body: &str) -> Result<HttpResponse, TransportError> {
-        Ok(HttpResponse { status, body: body.as_bytes().to_vec() })
+        Ok(HttpResponse {
+            status,
+            body: body.as_bytes().to_vec(),
+        })
     }
 
     fn config(retries: u8) -> RpcClientConfig {
@@ -277,7 +313,10 @@ mod tests {
 
     #[tokio::test]
     async fn returns_decoded_health_result() -> Result<(), RpcError> {
-        let transport = MockTransport::new(vec![response(200, r#"{"jsonrpc":"2.0","id":1,"result":"ok"}"#)]);
+        let transport = MockTransport::new(vec![response(
+            200,
+            r#"{"jsonrpc":"2.0","id":1,"result":"ok"}"#,
+        )]);
         let client = RpcClient::with_transport("https://rpc.example", transport, config(0))?;
         assert_eq!(client.get_health(1).await?, "ok");
         Ok(())
