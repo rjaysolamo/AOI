@@ -28,13 +28,19 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Validate README
+      - name: Validate repository policy
         shell: bash
         run: |
           set -euo pipefail
           test -s README.md
+          test -s Cargo.toml
+          test -s .gitignore
           grep -q '^# AOI' README.md
           grep -q 'Safe development requirements' README.md
+          if find . -type f \\( -name '.env' -o -name '*.pem' -o -name '*.key' \\) -not -path './.git/*' | grep -q .; then
+            echo "::error::Potential secret-bearing file found in repository."
+            exit 1
+          fi
 
   rust:
     name: Rust quality
@@ -44,39 +50,29 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Detect Rust workspace
-        id: workspace
-        shell: bash
-        run: |
-          if [[ -f Cargo.toml ]]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Rust checks are deferred until the initial Cargo workspace is added."
-          fi
-
       - name: Install stable Rust
-        if: steps.workspace.outputs.present == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
+          targets: wasm32-unknown-unknown
           components: rustfmt, clippy
 
       - name: Cache Rust dependencies
-        if: steps.workspace.outputs.present == 'true'
         uses: Swatinem/rust-cache@v2
 
+      - name: Resolve and lock dependencies
+        run: cargo generate-lockfile
+
       - name: Check formatting
-        if: steps.workspace.outputs.present == 'true'
         run: cargo fmt --all -- --check
 
-      - name: Check workspace
-        if: steps.workspace.outputs.present == 'true'
-        run: cargo check --workspace --locked
+      - name: Check Dioxus web workspace
+        run: cargo check --workspace --target wasm32-unknown-unknown --locked
 
-      - name: Run Clippy
-        if: steps.workspace.outputs.present == 'true'
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Run Clippy on native domain and UI adapter
+        run: cargo clippy -p aoi-core -p aoi-ui-kit --all-targets --locked -- -D warnings
 
-      - name: Run tests
-        if: steps.workspace.outputs.present == 'true'
-        run: cargo test --workspace --locked
+      - name: Run Clippy on Dioxus web app
+        run: cargo clippy -p aoi-web --target wasm32-unknown-unknown --locked -- -D warnings
+
+      - name: Run domain and adapter tests
+        run: cargo test -p aoi-core -p aoi-ui-kit --locked
