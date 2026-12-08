@@ -1,8 +1,7 @@
 #![forbid(unsafe_code)]
 
-use aoi_ui_kit::{color_to_rgba, palette};
+use aoi_ui_kit::{color_to_rgba, palette, ThemeVariant};
 use dioxus::prelude::*;
-use aoi_ui_kit::ThemeVariant;
 
 fn main() {
     dioxus::launch(App);
