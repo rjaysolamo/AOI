@@ -17,6 +17,19 @@ pub enum AddressError {
     InvalidCharacter,
 }
 
+impl std::fmt::Display for AddressError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidLength => formatter.write_str("public address length is invalid"),
+            Self::InvalidCharacter => {
+                formatter.write_str("public address contains a non-base58 character")
+            }
+        }
+    }
+}
+
+impl std::error::Error for AddressError {}
+
 impl PublicAddress {
     /// Parses a base58 public address without performing network access.
     pub fn parse(value: impl Into<String>) -> Result<Self, AddressError> {
