@@ -238,11 +238,15 @@ mod tests {
         ) -> impl std::future::Future<Output = Result<HttpResponse>> + Send + 'a {
             async move {
                 *self.calls.lock().map_err(|_| anyhow!("mock lock poisoned"))? += 1;
-                self.responses
+                match self
+                    .responses
                     .lock()
                     .map_err(|_| anyhow!("mock lock poisoned"))?
                     .pop_front()
-                    .unwrap_or_else(|| Err(anyhow!("no mock response")))
+                {
+                    Some(response) => response,
+                    None => Err(anyhow!("no mock response")),
+                }
             }
         }
     }
@@ -284,8 +288,8 @@ mod tests {
     async fn does_not_retry_client_errors() -> Result<()> {
         let transport = MockTransport::new(vec![response(400, "bad request")]);
         let client = RpcClient::with_transport("https://rpc.example", transport, config(3))?;
-        let error = client.get_health(3).await.expect_err("client error must fail");
-        assert!(error.to_string().contains("400"));
+        let result = client.get_health(3).await;
+        assert!(result.is_err_and(|error| error.to_string().contains("400")));
         assert_eq!(client.transport.calls()?, 1);
         Ok(())
     }
