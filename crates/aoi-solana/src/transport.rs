@@ -157,9 +157,8 @@ impl<T: RpcTransport> RpcClient<T> {
             let response = self.transport.post(&self.endpoint, body.clone()).await;
             match response {
                 Err(TransportError::ResponseTooLarge) => return Err(RpcError::ResponseTooLarge),
-                Err(error) if attempt < self.config.max_retries => {
+                Err(_) if attempt < self.config.max_retries => {
                     self.pause(attempt).await;
-                    let _ = error;
                 }
                 Err(error) => return Err(RpcError::Transport(error)),
                 Ok(response) if response.body.len() > self.config.max_response_bytes => {
@@ -255,7 +254,7 @@ mod tests {
                 self.responses.lock()
                     .map_err(|_| TransportError::Request("mock lock failed".to_owned()))?
                     .pop_front()
-                    .unwrap_or_else(|| Err(TransportError::Request("no mock response".to_owned())))
+                    .unwrap_or(Err(TransportError::Request("no mock response".to_owned())))
             })
         }
     }
