@@ -23,7 +23,7 @@ impl std::fmt::Display for AddressError {
             Self::InvalidLength => formatter.write_str("public address length is invalid"),
             Self::InvalidCharacter => {
                 formatter.write_str("public address contains a non-base58 character")
-            },
+            }
         }
     }
 }
