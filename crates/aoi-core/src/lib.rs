@@ -24,10 +24,9 @@ impl PublicAddress {
         if !(32..=44).contains(&value.len()) {
             return Err(AddressError::InvalidLength);
         }
-        if !value
-            .bytes()
-            .all(|byte| b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(&byte))
-        {
+        if !value.bytes().all(|byte| {
+            b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(&byte)
+        }) {
             return Err(AddressError::InvalidCharacter);
         }
         Ok(Self(value))
