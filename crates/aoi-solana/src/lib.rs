@@ -74,11 +74,7 @@ pub fn get_slot_request(id: u64, commitment: Commitment) -> RpcRequest {
 
 /// Builds a `getBalance` request for a validated public address.
 #[must_use]
-pub fn get_balance_request(
-    id: u64,
-    address: &PublicAddress,
-    commitment: Commitment,
-) -> RpcRequest {
+pub fn get_balance_request(id: u64, address: &PublicAddress, commitment: Commitment) -> RpcRequest {
     RpcRequest::new(
         id,
         "getBalance",
@@ -158,8 +154,8 @@ pub fn decode_response<T: DeserializeOwned>(
 #[cfg(test)]
 mod tests {
     use super::{
-        decode_response, get_balance_request, get_health_request, get_slot_request,
-        BalanceValue, Commitment, ResponseError, RpcRequest,
+        decode_response, get_balance_request, get_health_request, get_slot_request, BalanceValue,
+        Commitment, ResponseError, RpcRequest,
     };
     use aoi_core::PublicAddress;
     use serde_json::json;
@@ -168,7 +164,10 @@ mod tests {
     fn encodes_health_request() -> Result<(), Box<dyn std::error::Error>> {
         let request = get_health_request(7);
         let encoded: serde_json::Value = serde_json::from_str(&request.encode()?)?;
-        assert_eq!(encoded, json!({"jsonrpc":"2.0","id":7,"method":"getHealth","params":[]}));
+        assert_eq!(
+            encoded,
+            json!({"jsonrpc":"2.0","id":7,"method":"getHealth","params":[]})
+        );
         Ok(())
     }
 
@@ -183,8 +182,9 @@ mod tests {
     #[test]
     fn builds_balance_request_from_validated_address() -> Result<(), Box<dyn std::error::Error>> {
         let address = PublicAddress::parse("11111111111111111111111111111111")?;
-        let encoded: serde_json::Value =
-            serde_json::from_str(&get_balance_request(4, &address, Commitment::Confirmed).encode()?)?;
+        let encoded: serde_json::Value = serde_json::from_str(
+            &get_balance_request(4, &address, Commitment::Confirmed).encode()?,
+        )?;
         assert_eq!(encoded["method"], "getBalance");
         assert_eq!(encoded["params"][0], address.as_str());
         assert_eq!(encoded["params"][1]["commitment"], "confirmed");
@@ -193,7 +193,8 @@ mod tests {
 
     #[test]
     fn decodes_balance_as_integer_lamports() -> Result<(), ResponseError> {
-        let response = r#"{"jsonrpc":"2.0","id":9,"result":{"context":{"slot":42},"value":123456}}"#;
+        let response =
+            r#"{"jsonrpc":"2.0","id":9,"result":{"context":{"slot":42},"value":123456}}"#;
         let balance: BalanceValue = decode_response(response, 9)?;
         assert_eq!(balance.context.slot, 42);
         assert_eq!(balance.value, 123456);
@@ -229,7 +230,8 @@ mod tests {
 
     #[test]
     fn propagates_remote_rpc_error() {
-        let response = r#"{"jsonrpc":"2.0","id":9,"error":{"code":-32005,"message":"Node is unhealthy"}}"#;
+        let response =
+            r#"{"jsonrpc":"2.0","id":9,"error":{"code":-32005,"message":"Node is unhealthy"}}"#;
         assert_eq!(
             decode_response::<u64>(response, 9),
             Err(ResponseError::Remote(super::RemoteRpcError {
