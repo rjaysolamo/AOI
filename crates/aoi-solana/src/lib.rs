@@ -17,7 +17,7 @@ pub struct RpcRequest {
 impl RpcRequest {
     /// Creates a request for a supported read-only method.
     #[must_use]
-    pub fn new(id: u64, method: &'static str, params: Vec<Value>) -> Self {
+    fn new(id: u64, method: &'static str, params: Vec<Value>) -> Self {
         Self {
             jsonrpc: "2.0",
             id,
@@ -151,6 +151,14 @@ pub fn decode_response<T: DeserializeOwned>(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+mod transport;
+#[cfg(not(target_arch = "wasm32"))]
+pub use transport::{
+    HttpResponse, ReqwestTransport, RpcClient, RpcClientConfig, RpcError, RpcTransport,
+    TransportError,
+};
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -162,8 +170,7 @@ mod tests {
 
     #[test]
     fn encodes_health_request() -> Result<(), Box<dyn std::error::Error>> {
-        let request = get_health_request(7);
-        let encoded: serde_json::Value = serde_json::from_str(&request.encode()?)?;
+        let encoded: serde_json::Value = serde_json::from_str(&get_health_request(7).encode()?)?;
         assert_eq!(
             encoded,
             json!({"jsonrpc":"2.0","id":7,"method":"getHealth","params":[]})
